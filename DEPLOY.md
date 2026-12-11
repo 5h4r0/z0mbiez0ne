@@ -41,8 +41,14 @@ Procédure de déploiement complète et pièges connus. Rédigée après déploi
 services :
   db        → PostgreSQL 16 Alpine — port 5432 (interne uniquement)
   backend   → Node.js 22 Alpine (Express) — port 3000 (interne uniquement)
-  frontend  → Nginx Alpine servant le build Vite — ports 80/443
+  frontend  → Nginx Alpine servant le build Vite — port 80, réseau `proxy` seulement
 ```
+
+**Depuis le 11/12/2026, le proxy commun Caddy tient les ports 80 et 443** du VPS
+(`~/proxy`, fichiers dans le dépôt lenecessaire.fr, `deploy/proxy`). Il obtient et
+renouvelle seul le certificat de sharo.fr, sans coupure, et transmet les requêtes
+au conteneur `zombiezone-frontend-1` par le réseau Docker `proxy`. Ce réseau est
+externe : il doit exister avant le déploiement (`docker network create proxy`).
 
 ⚠️ Le port PostgreSQL **ne doit pas être exposé** publiquement — accès interne Docker uniquement.
 
@@ -282,12 +288,19 @@ steph@ubuntu:/srv/zombiezone$ git pull origin main && docker compose -f docker-c
 
 ## Renouvellement SSL
 
-Certbot renouvelle automatiquement. Pour forcer :
+**Caddy s'en charge depuis le 11/12/2026** : plus rien à faire. Le certificat
+certbot est obsolète ; tant qu'il n'est pas supprimé, son renouvellement arrêterait
+le conteneur `frontend` quelques secondes à partir de février 2027 puis échouerait
+(port 80 tenu par Caddy). À faire une fois, avec `sudo` :
 
 ```bash
-docker compose -f docker-compose.prod.yaml stop frontend
-sudo certbot renew
-docker compose -f docker-compose.prod.yaml start frontend
+sudo certbot delete --cert-name sharo.fr
+```
+
+Vérifier la date de fin du certificat servi :
+
+```bash
+echo | openssl s_client -connect sharo.fr:443 -servername sharo.fr 2>/dev/null | openssl x509 -noout -issuer -enddate
 ```
 
 ---

@@ -40,16 +40,15 @@ services:
       context: .
       dockerfile: docker/Dockerfile.frontend
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
+    # Plus de port publié : le proxy commun du VPS (Caddy, ~/proxy) tient 80
+    # et 443, gère le certificat et transmet les requêtes par le réseau `proxy`.
     volumes:
-      - /etc/letsencrypt:/etc/letsencrypt:ro
       - uploads:/usr/share/nginx/html/images/uploads
     depends_on:
       - backend
     networks:
       - web
+      - proxy
 
 volumes:
   pgdata:
@@ -60,3 +59,6 @@ networks:
     driver: bridge
   web:
     driver: bridge
+  # Partagé avec le proxy commun, créé une fois sur le VPS : docker network create proxy
+  proxy:
+    external: true
